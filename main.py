@@ -22,7 +22,7 @@ const take = (end) => {
   buf[write++] = 10; // newline ends every output line
 };
 for (let i = buf.indexOf(10); i !== -1; i = buf.indexOf(10, start))
-  take(i), start = i + 1; // indexOf scan: no decode, no line array
+  take(i), start = i + 1; // indexOf scan, no line array
 if (start < buf.length) take(buf.length);
 writeFileSync(process.argv[3], buf.subarray(0, write));
 """

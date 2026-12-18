@@ -1,33 +1,31 @@
 """Entry for the Fastest CSV Dedupe Sprint in Node bounty.
 
-Writes the Node program below to /output/entry.txt. The program dedupes
-a CSV in a single pass: the header is seeded into the seen-set first so
-it prints exactly once, every later row is kept only on its first
-occurrence (whole-line comparison, original order), one trailing empty
-line is ignored, and every output line ends with a newline.
+Writes the Node program below to /output/entry.txt. The program works
+on raw bytes: it scans the input Buffer for newline bytes, hashes each
+line's bytes for the seen-set, and concatenates the kept byte slices,
+so it never decodes the file as text or builds an array of lines.
 """
 
-ENTRY = """// main.mjs - fastest CSV dedupe: one pass, one Set, one write.
+ENTRY = """// main.mjs - byte-level CSV dedupe: no decode, no line array.
 // Usage: node main.mjs /input/<id>.in /output/<id>.out
 import { readFileSync, writeFileSync } from 'node:fs';
-
-const [inputPath, outputPath] = process.argv.slice(2);
-const lines = readFileSync(inputPath, 'utf8').split('\\n');
-if (lines.at(-1) === '') lines.pop(); // one trailing empty line ignored
-// Splitting on '\\n' alone keeps any '\\r' attached to its row, so CRLF
-// files compare and round-trip byte-exact; an empty file yields no rows.
-
-const seen = new Set();
-const kept = [];
-for (const line of lines) {
-  // Header is first, so seeding the set prints it exactly once and
-  // drops any later copy. One Set.add per row (size check, no second
-  // lookup): O(1) whole-line compare, first occurrence, order kept.
+const buf = readFileSync(process.argv[2]);
+const seen = new Set(), kept = [], NL = Buffer.from('\\n');
+let start = 0;
+const take = (end) => {
+  if (end === start && end === buf.length) return; // trailing empty
+  const line = buf.subarray(start, end);
+  // latin1 key is byte-exact (1 byte = 1 char): no UTF-8 decode,
+  // CRLF stays attached, rows compare and round-trip byte-exact.
   const before = seen.size;
-  seen.add(line);
-  if (seen.size !== before) kept.push(line);
+  seen.add(line.toString('latin1')); // size grows only if first seen
+  if (seen.size !== before) kept.push(line, NL);
+};
+for (let i = buf.indexOf(10); i !== -1; i = buf.indexOf(10, start)) {
+  take(i); start = i + 1; // header first: prints once, copies dropped
 }
-writeFileSync(outputPath, kept.length ? kept.join('\\n') + '\\n' : '');
+if (start < buf.length) take(buf.length); // last line, no newline
+writeFileSync(process.argv[3], Buffer.concat(kept));
 """
 
 

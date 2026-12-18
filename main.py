@@ -19,7 +19,7 @@ const take = (end) => {
   if (seen.size === before) return; // duplicate row: drop it
   buf.copy(buf, write, start, end); // first occurrence, order kept
   write += end - start;
-  buf[write++] = 10; // newline ends every output line
+  buf[write++] = 10;
 };
 for (let i = buf.indexOf(10); i !== -1; i = buf.indexOf(10, start))
   take(i), start = i + 1; // indexOf scan, no line array
